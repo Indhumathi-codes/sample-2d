@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rotating Rooms</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas" aria-label="Rotating Rooms puzzle board"></canvas>
+
+    <!-- Minimal floating HUD shown during play -->
+    <header id="hud" class="hud hidden">
+      <div class="hud-group hud-left">
+        <button id="btn-levels" class="hud-btn" title="Select Level (L)" aria-label="Select Level">
+          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+            <rect x="2" y="2" width="6" height="6" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            <rect x="12" y="2" width="6" height="6" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            <rect x="2" y="12" width="6" height="6" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            <rect x="12" y="12" width="6" height="6" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/>
+          </svg>
+          <span>Levels</span>
+        </button>
+        <div class="level-badge">
+          <span id="hud-level-num" class="level-num">01</span>
+          <span id="hud-level-name" class="level-name">First Turn</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-center">
+        <div class="stat-pill" title="Moves taken">
+          <span class="stat-label">Moves</span>
+          <span id="hud-moves" class="stat-value">0</span>
+        </div>
+        <div class="stat-pill" title="Target par moves">
+          <span class="stat-label">Par</span>
+          <span id="hud-par" class="stat-value">0</span>
+        </div>
+        <div id="hud-keys-pill" class="stat-pill hidden" title="Keys collected">
+          <span class="key-dot" aria-hidden="true"></span>
+          <span id="hud-keys" class="stat-value">0/0</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-right">
+        <button id="btn-undo" class="hud-btn icon-only" title="Undo (Z)" aria-label="Undo">
+          <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
+            <path d="M5 8h7a4 4 0 1 1 0 8h-3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M8 5 4.5 8 8 11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <button id="btn-reset" class="hud-btn icon-only" title="Reset Level (R)" aria-label="Reset Level">
+          <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
+            <path d="M16 10a6 6 0 1 1-1.76-4.24L16 7.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M16 3.5v4h-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <button id="btn-mute" class="hud-btn icon-only" title="Toggle Sound (M)" aria-label="Toggle Sound">
+          <svg id="icon-sound-on" viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
+            <path d="M3 8v4h3.5L11 16V4L6.5 8H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M14 7a4 4 0 0 1 0 6M16.2 4.8a7 7 0 0 1 0 10.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+          <svg id="icon-sound-off" class="hidden" viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
+            <path d="M3 8v4h3.5L11 16V4L6.5 8H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="m14 7.5 4 5M18 7.5l-4 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Bottom unobtrusive control hint bar -->
+    <footer id="controls-bar" class="controls-bar hidden">
+      <div class="hint-item"><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> Walk</div>
+      <div class="hint-item"><kbd>Q</kbd><kbd>E</kbd> Rotate Room</div>
+      <div class="hint-item"><kbd>Tab</kbd> Switch Room</div>
+      <div class="hint-item"><span class="hint-mouse">Click</span> Corner Arrows to Turn</div>
+      <div class="hint-item"><kbd>Z</kbd> Undo · <kbd>R</kbd> Reset</div>
+    </footer>
+
+    <!-- Compact toast notification for level hints or events -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- Title Overlay -->
+    <div id="title-overlay" class="overlay">
+      <div class="title-card">
+        <div class="title-eyebrow">A Clockwork Gravity Puzzle</div>
+        <h1 class="game-title">Rotating Rooms</h1>
+        <p class="game-subtitle">Turn stone chambers, align gilded doorways, and let gravity carry you to the arch.</p>
+        <div class="title-actions">
+          <button id="btn-play" class="btn-primary">Play</button>
+          <button id="btn-title-levels" class="btn-secondary">Select Level</button>
+        </div>
+        <div class="progress-summary" id="title-progress">0 / 10 chambers solved</div>
+      </div>
+    </div>
+
+    <!-- Level Select Overlay -->
+    <div id="levels-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="levels-title">
+      <div class="modal-card modal-wide">
+        <div class="modal-header">
+          <h2 id="levels-title">Chambers</h2>
+          <button id="btn-close-levels" class="hud-btn icon-only" aria-label="Close">
+            <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
+              <path d="m5 5 10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+        <div id="levels-grid" class="levels-grid"></div>
+      </div>
+    </div>
+
+    <!-- Level Complete Overlay -->
+    <div id="win-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="win-title">
+      <div class="modal-card">
+        <div class="title-eyebrow" id="win-level-label">Chamber 01</div>
+        <h2 id="win-title">Aligned!</h2>
+        <div id="win-stars" class="stars-row" aria-label="Stars earned"></div>
+        <div class="win-stats">
+          <div class="win-stat">
+            <span class="win-stat-label">Moves</span>
+            <span id="win-moves" class="win-stat-value">0</span>
+          </div>
+          <div class="win-stat">
+            <span class="win-stat-label">Par</span>
+            <span id="win-par" class="win-stat-value">0</span>
+          </div>
+          <div class="win-stat">
+            <span class="win-stat-label">Best</span>
+            <span id="win-best" class="win-stat-value">0</span>
+          </div>
+        </div>
+        <div class="title-actions">
+          <button id="btn-next" class="btn-primary">Next Chamber</button>
+          <button id="btn-replay" class="btn-secondary">Replay</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/audio.js"></script>
+  <script src="js/levels.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
